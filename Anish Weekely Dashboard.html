@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Anish Tasks Dashboard | Weekly Task Manager</title>
+    <!-- Chart.js CDN for clean progress graphs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- html2pdf.js for PDF generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" integrity="sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <!-- Font Awesome 6 (free icons) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, sans-serif;
+        }
+
+        body {
+            background: #f4f7fc;
+            padding: 2rem 1.5rem;
+            color: #1a2c3e;
+        }
+
+        /* main dashboard container */
+        .dashboard-container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* header area */
+        .header {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 2rem;
+            border-bottom: 2px solid #cbdde6;
+            padding-bottom: 0.75rem;
+        }
+        h1 {
+            font-size: 1.9rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #1F6E8C, #2c3e66);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            letter-spacing: -0.3px;
+        }
+        h1 i {
+            background: none;
+            color: #1F6E8C;
+            -webkit-background-clip: unset;
+        }
+        .sub {
+            color: #3e6b7c;
+            font-weight: 500;
+        }
+        .header-actions {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+        .stats-badge {
+            background: white;
+            padding: 0.5rem 1.2rem;
+            border-radius: 40px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.02);
+            font-weight: 600;
+            font-size: 0.9rem;
+            border: 1px solid #cde3ed;
+        }
+        .stats-badge i {
+            margin-right: 8px;
+            color: #2c7da0;
+        }
+        .pdf-btn {
+            background: linear-gradient(135deg, #1F6E8C, #2c3e66);
+            border: none;
+            padding: 0.6rem 1.3rem;
+            border-radius: 40px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: white;
+            font-size: 0.9rem;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        }
+        .pdf-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 14px rgba(31,110,140,0.3);
+            background: linear-gradient(135deg, #2386a8, #1f4a6e);
+        }
+
+        /* tab bar style */
+        .tabs-wrapper {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 2rem;
+            border-bottom: 1px solid #d0e2ec;
+            padding-bottom: 0.5rem;
+        }
+        .day-tab {
+            background: #ecf3f7;
+            border: none;
+            padding: 0.7rem 1.3rem;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 40px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            color: #2c4b5e;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .day-tab i {
+            font-size: 0.9rem;
+        }
+        .day-tab.active {
+            background: #1F6E8C;
+            color: white;
+            box-shadow: 0 4px 10px rgba(31,110,140,0.3);
+        }
+        .day-tab:hover:not(.active) {
+            background: #d4e2ec;
+            transform: translateY(-1px);
+        }
+
+        /* two column layout: tasks panel + progress graph panel */
+        .week-panel {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 2rem;
+            margin-top: 1rem;
+        }
+        .tasks-card {
+            flex: 2;
+            min-width: 280px;
+            background: white;
+            border-radius: 28px;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.05);
+            padding: 1.6rem;
+            transition: all 0.2s;
+        }
+        .graph-card {
+            flex: 1.2;
+            min-width: 260px;
+            background: white;
+            border-radius: 28px;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.05);
+            padding: 1.5rem;
+        }
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 1.5rem;
+            border-left: 5px solid #1F6E8C;
+            padding-left: 1rem;
+        }
+        .card-header h2 {
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+        .add-task-btn {
+            background: #eef2f5;
+            border: none;
+            padding: 0.5rem 1.2rem;
+            border-radius: 60px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #1a5d74;
+        }
+        .add-task-btn:hover {
+            background: #d9e4ec;
+            transform: scale(0.97);
+        }
+
+        /* task list */
+        .task-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            max-height: 460px;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+        .task-item {
+            background: #fefefe;
+            border-radius: 20px;
+            border: 1px solid #e2edf2;
+            padding: 0.9rem 1rem;
+            transition: 0.1s;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+        }
+        .task-row {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .task-check {
+            width: 24px;
+            height: 24px;
+            accent-color: #1F6E8C;
+            cursor: pointer;
+            transform: scale(1.1);
+        }
+        .task-name {
+            flex: 3;
+            font-weight: 500;
+            font-size: 1rem;
+            word-break: break-word;
+        }
+        .task-name.editing {
+            display: none;
+        }
+        .task-edit-input {
+            flex: 3;
+            padding: 8px 12px;
+            border-radius: 30px;
+            border: 1px solid #bdd7e4;
+            font-size: 0.9rem;
+            background: white;
+        }
+        .progress-slider {
+            flex: 2;
+            min-width: 130px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        input[type="range"] {
+            flex: 1;
+            height: 5px;
+            border-radius: 10px;
+            background: #d0e2ec;
+        }
+        .progress-value {
+            font-weight: 600;
+            font-size: 0.8rem;
+            width: 45px;
+            text-align: right;
+            color: #1F6E8C;
+        }
+        .task-actions {
+            display: flex;
+            gap: 8px;
+        }
+        .icon-btn {
+            background: transparent;
+            border: none;
+            font-size: 1.1rem;
+            cursor: pointer;
+            color: #6f9eb3;
+            transition: 0.1s;
+            padding: 5px;
+            border-radius: 40px;
+        }
+        .icon-btn:hover {
+            color: #1F6E8C;
+            background: #eef3f7;
+        }
+        .delete-btn:hover {
+            color: #c44536;
+        }
+
+        .empty-message {
+            text-align: center;
+            padding: 2rem;
+            color: #8da6b5;
+            font-style: italic;
+        }
+
+        /* completion rate and bar graph section */
+        .completion-rate {
+            text-align: center;
+            margin-bottom: 1.5rem;
+            background: #eef3f9;
+            border-radius: 28px;
+            padding: 0.8rem;
+        }
+        .rate-circle {
+            font-size: 2.3rem;
+            font-weight: 800;
+            color: #1F6E8C;
+        }
+        canvas {
+            max-height: 260px;
+            margin: 0 auto;
+        }
+        .graph-note {
+            font-size: 0.7rem;
+            text-align: center;
+            margin-top: 1rem;
+            color: #558aa3;
+        }
+
+        /* Dialog Modal Styles */
+        .report-modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            z-index: 10000;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(4px);
+        }
+        .report-modal.active {
+            display: flex;
+        }
+        .modal-content {
+            background: white;
+            border-radius: 32px;
+            max-width: 650px;
+            width: 90%;
+            max-height: 85vh;
+            overflow-y: auto;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.3);
+            animation: slideUp 0.3s ease;
+        }
+        @keyframes slideUp {
+            from {
+                transform: translateY(30px);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+        .modal-header {
+            padding: 1.5rem 2rem;
+            background: linear-gradient(135deg, #1F6E8C, #2c3e66);
+            color: white;
+            border-radius: 32px 32px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .modal-header h2 {
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+        .close-modal {
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            font-size: 1.5rem;
+            cursor: pointer;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            transition: 0.2s;
+        }
+        .close-modal:hover {
+            background: rgba(255,255,255,0.3);
+            transform: scale(1.05);
+        }
+        .modal-body {
+            padding: 1.8rem 2rem;
+        }
+        .report-stats {
+            background: #f8fafc;
+            border-radius: 20px;
+            padding: 1.2rem;
+            margin-bottom: 1.5rem;
+        }
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+        .stat-card {
+            background: white;
+            padding: 1rem;
+            border-radius: 16px;
+            text-align: center;
+            border: 1px solid #e2edf2;
+        }
+        .stat-value {
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: #1F6E8C;
+        }
+        .stat-label {
+            font-size: 0.8rem;
+            color: #5f7f8f;
+            margin-top: 0.3rem;
+        }
+        .day-breakdown {
+            margin: 1.5rem 0;
+        }
+        .day-progress-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+            padding: 10px;
+            background: #f9fbfd;
+            border-radius: 12px;
+        }
+        .day-name {
+            width: 90px;
+            font-weight: 600;
+        }
+        .progress-bar-bg {
+            flex: 1;
+            height: 28px;
+            background: #e2edf2;
+            border-radius: 20px;
+            overflow: hidden;
+        }
+        .progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #1F6E8C, #3b9bc2);
+            border-radius: 20px;
+            transition: width 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 8px;
+            color: white;
+            font-size: 0.7rem;
+            font-weight: bold;
+        }
+        .day-percent {
+            width: 55px;
+            text-align: right;
+            font-weight: 600;
+            color: #1F6E8C;
+        }
+        .modal-actions {
+            display: flex;
+            gap: 1rem;
+            justify-content: flex-end;
+            margin-top: 1.8rem;
+            padding-top: 1rem;
+            border-top: 1px solid #e2edf2;
+        }
+        .btn-secondary, .btn-primary {
+            padding: 0.7rem 1.5rem;
+            border-radius: 40px;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            transition: 0.2s;
+        }
+        .btn-secondary {
+            background: #eef2f5;
+            color: #2c4b5e;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #1F6E8C, #2c3e66);
+            color: white;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(31,110,140,0.3);
+        }
+        .btn-secondary:hover {
+            background: #e2e9ef;
+        }
+        .insight-text {
+            background: #eef3f9;
+            padding: 1rem;
+            border-radius: 16px;
+            margin-top: 1rem;
+            font-size: 0.9rem;
+            border-left: 4px solid #1F6E8C;
+        }
+        
+        @media print {
+            body { background: white; }
+            .pdf-btn, .add-task-btn, .icon-btn, .task-actions, .report-modal { display: none !important; }
+        }
+
+        @media (max-width: 780px) {
+            body { padding: 1rem; }
+            .task-row { flex-direction: column; align-items: stretch; }
+            .progress-slider { width: 100%; }
+            .task-actions { justify-content: flex-end; }
+            .modal-content { width: 95%; }
+            .stat-grid { grid-template-columns: 1fr 1fr; }
+        }
+        
+        .bar-chart-container {
+            margin-top: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+<div class="dashboard-container" id="dashboardContent">
+    <div class="header">
+        <div>
+            <h1><i class="fas fa-tasks"></i> Anish Tasks Dashboard</h1>
+            <div class="sub">Edit · Track · Complete — weekly productivity hub</div>
+        </div>
+        <div class="header-actions">
+            <div class="stats-badge">
+                <i class="fas fa-chart-line"></i> Live progress & editable tasks
+            </div>
+            <button id="generateReportBtn" class="pdf-btn">
+                <i class="fas fa-chart-pie"></i> Generate Report
+            </button>
+        </div>
+    </div>
+
+    <!-- dynamic tabs for days (Monday to Sunday) -->
+    <div class="tabs-wrapper" id="tabsContainer"></div>
+
+    <!-- main content: left side tasks, right side chart+rate -->
+    <div class="week-panel">
+        <div class="tasks-card">
+            <div class="card-header">
+                <h2 id="activeDayTitle"><i class="fas fa-tasks"></i> Monday Tasks</h2>
+                <button id="addTaskBtn" class="add-task-btn"><i class="fas fa-plus-circle"></i> Add task</button>
+            </div>
+            <div id="taskListContainer" class="task-list">
+                <div class="empty-message">Loading tasks...</div>
+            </div>
+        </div>
+        <div class="graph-card">
+            <div class="card-header">
+                <h2><i class="fas fa-chart-bar"></i> Day Progress</h2>
+            </div>
+            <div id="completionRateBox" class="completion-rate">
+                <div style="font-size:0.85rem;">📊 Average completion rate</div>
+                <div class="rate-circle" id="ratePercentage">0%</div>
+                <div id="tasksDoneStats">0 / 0 tasks fully completed</div>
+            </div>
+            <div class="bar-chart-container">
+                <canvas id="dayProgressBarChart" width="400" height="220" style="width:100%; max-height:220px"></canvas>
+            </div>
+            <div class="graph-note">
+                <i class="fas fa-chart-bar"></i> Bar shows average completion % of all tasks for this day
+            </div>
+        </div>
+    </div>
+    <footer>
+        <i class="fas fa-edit"></i> Click ✏️ to edit task name · 🗑️ to delete · ✔️ tick for 100% · drag slider for partial progress
+    </footer>
+</div>
+
+<!-- Report Dialog Modal -->
+<div id="reportModal" class="report-modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2><i class="fas fa-chart-line"></i> Weekly Performance Report</h2>
+            <button class="close-modal" onclick="closeReportModal()">&times;</button>
+        </div>
+        <div class="modal-body" id="reportBody">
+            <!-- Dynamic content will be injected here -->
+            <div style="text-align: center; padding: 2rem;">
+                <i class="fas fa-spinner fa-pulse"></i> Loading report...
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ---------- DATA MODEL ----------
+    const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    
+    const defaultTasks = {
+        Monday:    [{ id: "m1", name: "Plan week strategy", percent: 80 }, { id: "m2", name: "Design review", percent: 40 }, { id: "m3", name: "Exercise", percent: 0 }],
+        Tuesday:   [{ id: "t1", name: "Code review", percent: 20 }, { id: "t2", name: "Team sync", percent: 100 }, { id: "t3", name: "Learning session", percent: 55 }],
+        Wednesday: [{ id: "w1", name: "Deep work block", percent: 30 }, { id: "w2", name: "Write documentation", percent: 10 }],
+        Thursday:  [{ id: "th1", name: "Prototype testing", percent: 65 }, { id: "th2", name: "User feedback", percent: 0 }, { id: "th3", name: "Gym", percent: 100 }],
+        Friday:    [{ id: "f1", name: "Weekly review", percent: 25 }, { id: "f2", name: "Prepare presentation", percent: 45 }],
+        Saturday:  [{ id: "sa1", name: "Side project", percent: 70 }, { id: "sa2", name: "Meditation", percent: 50 }, { id: "sa3", name: "Read book", percent: 20 }],
+        Sunday:    [{ id: "su1", name: "Meal prep", percent: 0 }, { id: "su2", name: "Relax & plan next week", percent: 30 }]
+    };
+
+    let tasksData = {};
+    function loadData() {
+        const stored = localStorage.getItem("anishWeekTaskDashboard");
+        if (stored) {
+            tasksData = JSON.parse(stored);
+            for (let day of DAYS) {
+                if (!tasksData[day]) tasksData[day] = [];
+                tasksData[day] = tasksData[day].map(t => ({ ...t, percent: t.percent !== undefined ? t.percent : (t.completed ? 100 : 0) }));
+            }
+        } else {
+            for (let day of DAYS) {
+                if (defaultTasks[day]) {
+                    tasksData[day] = defaultTasks[day].map(t => ({ ...t, id: t.id + Date.now() + Math.random(), percent: t.percent }));
+                } else {
+                    tasksData[day] = [];
+                }
+            }
+        }
+        for (let day of DAYS) {
+            tasksData[day] = tasksData[day].map(t => {
+                if (!t.id) t.id = `${day}-${Date.now()}-${Math.random()}`;
+                if (t.percent === undefined) t.percent = t.completed ? 100 : 0;
+                if (typeof t.percent !== "number") t.percent = Number(t.percent) || 0;
+                t.percent = Math.min(100, Math.max(0, t.percent));
+                return t;
+            });
+        }
+        saveToLocal();
+    }
+    function saveToLocal() {
+        localStorage.setItem("anishWeekTaskDashboard", JSON.stringify(tasksData));
+    }
+
+    function getDayStats(day) {
+        const tasks = tasksData[day] || [];
+        const total = tasks.length;
+        if (total === 0) return { avgPercent: 0, completedCount: 0, total, totalTasks: 0, sumPercent: 0 };
+        let sumPercent = 0;
+        let completedCount = 0;
+        for (let t of tasks) {
+            sumPercent += t.percent;
+            if (t.percent >= 100) completedCount++;
+        }
+        const avgPercent = sumPercent / total;
+        return { avgPercent, completedCount, total, sumPercent };
+    }
+
+    function getWeeklyStats() {
+        let totalTasks = 0;
+        let totalCompleted = 0;
+        let totalPercentSum = 0;
+        let dayStats = [];
+        for (let day of DAYS) {
+            const stats = getDayStats(day);
+            totalTasks += stats.total;
+            totalCompleted += stats.completedCount;
+            totalPercentSum += stats.sumPercent;
+            dayStats.push({ day, avgPercent: stats.avgPercent, completedCount: stats.completedCount, total: stats.total });
+        }
+        const overallAvg = totalTasks > 0 ? (totalPercentSum / totalTasks) : 0;
+        const bestDay = dayStats.reduce((best, curr) => (curr.avgPercent > best.avgPercent ? curr : best), dayStats[0]);
+        const worstDay = dayStats.reduce((worst, curr) => (curr.avgPercent < worst.avgPercent ? curr : worst), dayStats[0]);
+        return { totalTasks, totalCompleted, overallAvg, dayStats, bestDay, worstDay, totalPercentSum };
+    }
+
+    let activeDay = "Monday";
+    let barChart = null;
+
+    function renderTabs() {
+        const container = document.getElementById("tabsContainer");
+        container.innerHTML = "";
+        DAYS.forEach(day => {
+            const btn = document.createElement("button");
+            btn.className = `day-tab ${activeDay === day ? "active" : ""}`;
+            btn.innerHTML = `<i class="fas fa-${getDayIcon(day)}"></i> ${day}`;
+            btn.addEventListener("click", () => {
+                if (activeDay === day) return;
+                activeDay = day;
+                renderTabs();
+                renderTaskList();
+                updateGraphAndRate();
+            });
+            container.appendChild(btn);
+        });
+    }
+    
+    function getDayIcon(day) {
+        const map = { Monday: "sun", Tuesday: "cloud-sun", Wednesday: "cloud", Thursday: "wind", Friday: "star", Saturday: "calendar-day", Sunday: "moon" };
+        return map[day] || "calendar";
+    }
+
+    function renderTaskList() {
+        const container = document.getElementById("taskListContainer");
+        const tasks = tasksData[activeDay] || [];
+        if (tasks.length === 0) {
+            container.innerHTML = `<div class="empty-message"><i class="fas fa-clipboard-list"></i> No tasks yet. Click "Add task" to start.</div>`;
+            return;
+        }
+        container.innerHTML = "";
+        tasks.forEach(task => {
+            const taskDiv = document.createElement("div");
+            taskDiv.className = "task-item";
+            const isCompleted = task.percent >= 100;
+            const rowDiv = document.createElement("div");
+            rowDiv.className = "task-row";
+            
+            const chk = document.createElement("input");
+            chk.type = "checkbox";
+            chk.className = "task-check";
+            chk.checked = isCompleted;
+            chk.addEventListener("change", (e) => {
+                if (e.target.checked) task.percent = 100;
+                else if (task.percent >= 100) task.percent = 0;
+                saveToLocal();
+                renderTaskList();
+                updateGraphAndRate();
+            });
+            
+            const nameSpan = document.createElement("span");
+            nameSpan.className = "task-name";
+            nameSpan.innerText = task.name;
+            
+            const editInput = document.createElement("input");
+            editInput.type = "text";
+            editInput.className = "task-edit-input";
+            editInput.value = task.name;
+            editInput.style.display = "none";
+            
+            const sliderContainer = document.createElement("div");
+            sliderContainer.className = "progress-slider";
+            const slider = document.createElement("input");
+            slider.type = "range";
+            slider.min = 0;
+            slider.max = 100;
+            slider.value = task.percent;
+            const percentSpan = document.createElement("span");
+            percentSpan.className = "progress-value";
+            percentSpan.innerText = `${Math.round(task.percent)}%`;
+            slider.addEventListener("input", (e) => {
+                task.percent = parseInt(e.target.value);
+                percentSpan.innerText = `${task.percent}%`;
+                saveToLocal();
+                updateGraphAndRate();
+                const check = taskDiv.querySelector(".task-check");
+                if (check) check.checked = (task.percent >= 100);
+            });
+            sliderContainer.appendChild(slider);
+            sliderContainer.appendChild(percentSpan);
+            
+            const actionsDiv = document.createElement("div");
+            actionsDiv.className = "task-actions";
+            const editBtn = document.createElement("button");
+            editBtn.className = "icon-btn";
+            editBtn.innerHTML = '<i class="fas fa-pencil-alt"></i>';
+            const deleteBtn = document.createElement("button");
+            deleteBtn.className = "icon-btn delete-btn";
+            deleteBtn.innerHTML = '<i class="fas fa-trash-alt"></i>';
+            
+            let isEditing = false;
+            editBtn.addEventListener("click", () => {
+                if (!isEditing) {
+                    nameSpan.style.display = "none";
+                    editInput.style.display = "block";
+                    editInput.focus();
+                    isEditing = true;
+                    editBtn.innerHTML = '<i class="fas fa-check"></i>';
+                } else {
+                    const newName = editInput.value.trim();
+                    if (newName) task.name = newName;
+                    nameSpan.innerText = task.name;
+                    nameSpan.style.display = "block";
+                    editInput.style.display = "none";
+                    isEditing = false;
+                    editBtn.innerHTML = '<i class="fas fa-pencil-alt"></i>';
+                    saveToLocal();
+                }
+            });
+            deleteBtn.addEventListener("click", () => {
+                if (confirm(`Delete "${task.name}"?`)) {
+                    tasksData[activeDay] = tasksData[activeDay].filter(t => t.id !== task.id);
+                    saveToLocal();
+                    renderTaskList();
+                    updateGraphAndRate();
+                }
+            });
+            actionsDiv.appendChild(editBtn);
+            actionsDiv.appendChild(deleteBtn);
+            rowDiv.appendChild(chk);
+            rowDiv.appendChild(nameSpan);
+            rowDiv.appendChild(editInput);
+            rowDiv.appendChild(sliderContainer);
+            rowDiv.appendChild(actionsDiv);
+            taskDiv.appendChild(rowDiv);
+            container.appendChild(taskDiv);
+        });
+        document.getElementById("activeDayTitle").innerHTML = `<i class="fas fa-tasks"></i> ${activeDay} Tasks`;
+    }
+
+    function updateGraphAndRate() {
+        const stats = getDayStats(activeDay);
+        const avgPercent = stats.avgPercent;
+        document.getElementById("ratePercentage").innerText = `${Math.round(avgPercent)}%`;
+        document.getElementById("tasksDoneStats").innerHTML = `${stats.completedCount} / ${stats.total} tasks fully completed (${Math.round(avgPercent)}% avg)`;
+        
+        const ctx = document.getElementById('dayProgressBarChart').getContext('2d');
+        if (barChart) {
+            barChart.data.datasets[0].data = [avgPercent];
+            barChart.data.datasets[1].data = [100 - avgPercent];
+            barChart.update();
+        } else {
+            barChart = new Chart(ctx, {
+                type: 'bar',
+                data: { labels: ['Progress'], datasets: [
+                    { label: 'Completed (%)', data: [avgPercent], backgroundColor: '#1F6E8C', borderRadius: 8 },
+                    { label: 'Remaining (%)', data: [100 - avgPercent], backgroundColor: '#e2edf2', borderRadius: 8 }
+                ] },
+                options: { responsive: true, indexAxis: 'y', scales: { x: { stacked: true, max: 100 }, y: { stacked: true } }, plugins: { legend: { position: 'bottom' } } }
+            });
+        }
+    }
+
+    function addNewTask() {
+        let name = prompt("Task name:", "New task");
+        if (!name?.trim()) return;
+        const newTask = { id: Date.now() + Math.random(), name: name.trim(), percent: 0 };
+        tasksData[activeDay].push(newTask);
+        saveToLocal();
+        renderTaskList();
+        updateGraphAndRate();
+    }
+
+    // Report Dialog Functions
+    function openReportModal() {
+        const modal = document.getElementById('reportModal');
+        modal.classList.add('active');
+        generateReportContent();
+    }
+
+    function closeReportModal() {
+        document.getElementById('reportModal').classList.remove('active');
+    }
+
+    function generateReportContent() {
+        const stats = getWeeklyStats();
+        const reportBody = document.getElementById('reportBody');
+        const date = new Date().toLocaleString();
+        
+        let dayBreakdownHtml = '<div class="day-breakdown"><h3 style="margin-bottom: 1rem;"><i class="fas fa-calendar-week"></i> Daily Breakdown</h3>';
+        for (let dayStat of stats.dayStats) {
+            const percent = Math.round(dayStat.avgPercent);
+            dayBreakdownHtml += `
+                <div class="day-progress-item">
+                    <div class="day-name"><i class="fas fa-${getDayIcon(dayStat.day)}"></i> ${dayStat.day}</div>
+                    <div class="progress-bar-bg">
+                        <div class="progress-bar-fill" style="width: ${percent}%;">${percent > 25 ? percent+'%' : ''}</div>
+                    </div>
+                    <div class="day-percent">${percent}%</div>
+                </div>
+            `;
+        }
+        dayBreakdownHtml += '</div>';
+        
+        const overallPercent = Math.round(stats.overallAvg);
+        const completionRate = stats.totalTasks > 0 ? Math.round((stats.totalCompleted / stats.totalTasks) * 100) : 0;
+        
+        const insightMessage = stats.overallAvg >= 80 ? "🔥 Excellent progress! Keep up the momentum!" :
+                               stats.overallAvg >= 50 ? "📈 Good effort! Focus on completing remaining tasks." :
+                               "💪 Keep pushing! Break down tasks into smaller steps.";
+        
+        reportBody.innerHTML = `
+            <div class="report-stats">
+                <div style="font-size: 1.1rem; font-weight: 600; margin-bottom: 0.5rem;">📊 Weekly Performance Summary</div>
+                <div style="font-size: 0.8rem; color: #6c8d9e;">Generated: ${date}</div>
+                <div class="stat-grid">
+                    <div class="stat-card">
+                        <div class="stat-value">${stats.totalTasks}</div>
+                        <div class="stat-label">Total Tasks</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value">${stats.totalCompleted}</div>
+                        <div class="stat-label">Completed Tasks</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value">${completionRate}%</div>
+                        <div class="stat-label">Completion Rate</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value">${overallPercent}%</div>
+                        <div class="stat-label">Overall Progress</div>
+                    </div>
+                </div>
+            </div>
+            ${dayBreakdownHtml}
+            <div class="insight-text">
+                <i class="fas fa-lightbulb"></i> <strong>Performance Insight</strong><br>
+                📌 Best Day: <strong>${stats.bestDay.day}</strong> with ${Math.round(stats.bestDay.avgPercent)}% completion<br>
+                📌 Needs Focus: <strong>${stats.worstDay.day}</strong> with ${Math.round(stats.worstDay.avgPercent)}% completion<br>
+                🎯 ${insightMessage}
+            </div>
+            <div class="modal-actions">
+                <button class="btn-secondary" onclick="closeReportModal()"><i class="fas fa-times"></i> Close</button>
+                <button class="btn-primary" id="exportReportPdfBtn"><i class="fas fa-file-pdf"></i> Export as PDF</button>
+            </div>
+        `;
+        
+        document.getElementById('exportReportPdfBtn').addEventListener('click', () => exportReportAsPDF());
+    }
+    
+    async function exportReportAsPDF() {
+        closeReportModal();
+        // Create a temporary div with report content for PDF
+        const stats = getWeeklyStats();
+        const date = new Date().toLocaleString();
+        const overallPercent = Math.round(stats.overallAvg);
+        const completionRate = stats.totalTasks > 0 ? Math.round((stats.totalCompleted / stats.totalTasks) * 100) : 0;
+        
+        let tempDiv = document.createElement('div');
+        tempDiv.style.padding = '20px';
+        tempDiv.style.fontFamily = 'Inter, sans-serif';
+        tempDiv.style.backgroundColor = 'white';
+        tempDiv.innerHTML = `
+            <div style="text-align: center; margin-bottom: 20px;">
+                <h1 style="color: #1F6E8C;">Anish Tasks Dashboard</h1>
+                <h2>Weekly Performance Report</h2>
+                <p>Generated: ${date}</p>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-bottom: 25px;">
+                <div style="border: 1px solid #e0e0e0; padding: 15px; border-radius: 12px; text-align: center;"><strong style="font-size: 24px;">${stats.totalTasks}</strong><br>Total Tasks</div>
+                <div style="border: 1px solid #e0e0e0; padding: 15px; border-radius: 12px; text-align: center;"><strong style="font-size: 24px;">${stats.totalCompleted}</strong><br>Completed</div>
+                <div style="border: 1px solid #e0e0e0; padding: 15px; border-radius: 12px; text-align: center;"><strong style="font-size: 24px;">${completionRate}%</strong><br>Completion Rate</div>
+                <div style="border: 1px solid #e0e0e0; padding: 15px; border-radius: 12px; text-align: center;"><strong style="font-size: 24px;">${overallPercent}%</strong><br>Overall Progress</div>
+            </div>
+            <h3>Daily Breakdown</h3>
+            ${stats.dayStats.map(d => `<div style="margin: 10px 0;"><strong>${d.day}</strong> - ${Math.round(d.avgPercent)}% progress (${d.completedCount}/${d.total} tasks done)</div>`).join('')}
+            <div style="margin-top: 20px; padding: 15px; background: #f5f5f5; border-radius: 12px;">
+                <strong>Performance Insight:</strong><br>
+                Best Day: ${stats.bestDay.day} (${Math.round(stats.bestDay.avgPercent)}%)<br>
+                Needs Focus: ${stats.worstDay.day} (${Math.round(stats.worstDay.avgPercent)}%)<br>
+                ${stats.overallAvg >= 80 ? "Excellent progress! Keep up the momentum!" : stats.overallAvg >= 50 ? "Good effort! Focus on completing remaining tasks." : "Keep pushing! Break down tasks into smaller steps."}
+            </div>
+            <div style="margin-top: 30px; text-align: center; font-size: 12px; color: gray;">Anish Tasks Dashboard - Weekly Report</div>
+        `;
+        document.body.appendChild(tempDiv);
+        const opt = { margin: 0.5, filename: `Anish_Weekly_Report_${new Date().toISOString().slice(0,10)}.pdf`, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2 }, jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' } };
+        await html2pdf().set(opt).from(tempDiv).save();
+        document.body.removeChild(tempDiv);
+    }
+
+    function init() {
+        loadData();
+        renderTabs();
+        renderTaskList();
+        updateGraphAndRate();
+        document.getElementById("addTaskBtn").addEventListener("click", addNewTask);
+        document.getElementById("generateReportBtn").addEventListener("click", openReportModal);
+    }
+    init();
+</script>
+</body>
+</html>
